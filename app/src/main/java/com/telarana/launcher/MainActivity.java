@@ -71,8 +71,10 @@ public class MainActivity extends Activity {
         super.onResume();
         File f = archivoConfig();
         long mod = f.exists() ? f.lastModified() : 0;
-        if (config == null || mod != configModificado || necesitaRefrescar) {
+        String firma = firmaApps();
+        if (config == null || mod != configModificado || necesitaRefrescar || !firma.equals(firmaAnterior)) {
             configModificado = mod;
+            firmaAnterior = firma;
             necesitaRefrescar = false;
             cargarConfig();
             construir();
@@ -81,6 +83,18 @@ public class MainActivity extends Activity {
     }
 
     private boolean necesitaRefrescar = false;
+    private String firmaAnterior = "";
+
+    /** Lista ordenada de apps instaladas: si cambia (instalar/desinstalar), se reconstruye la pantalla. */
+    private String firmaApps() {
+        List<String> pkgs = new ArrayList<>();
+        PackageManager pm = getPackageManager();
+        for (String cat : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER})
+            for (ResolveInfo ri : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(cat), 0))
+                pkgs.add(ri.activityInfo.packageName);
+        Collections.sort(pkgs);
+        return String.join(",", pkgs);
+    }
 
     // ---------------------------------------------------------------- fondo rotativo
 
