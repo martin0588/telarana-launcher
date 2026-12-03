@@ -80,6 +80,8 @@ public class MainActivity extends Activity {
             construir();
         }
         iniciarRotacion();
+        reloj.removeCallbacks(tic);
+        reloj.post(tic);
     }
 
     private boolean necesitaRefrescar = false;
@@ -137,6 +139,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         reloj.removeCallbacks(cambiarFondo);
+        reloj.removeCallbacks(tic);
     }
 
     private Bitmap decodificar(File f) {
@@ -378,10 +381,70 @@ public class MainActivity extends Activity {
             try { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
             catch (Exception ignored) { }
         });
+        // Botón 😴 temporizador para dormir
+        botonDormir = new TextView(this);
+        botonDormir.setTextSize(20);
+        botonDormir.setTextColor(Color.WHITE);
+        botonDormir.setGravity(Gravity.CENTER);
+        botonDormir.setFocusable(true);
+        botonDormir.setPadding(dp(14), 0, dp(14), 0);
+        GradientDrawable bgd = new GradientDrawable();
+        bgd.setCornerRadius(dp(26));
+        bgd.setColor(Color.argb(60, 255, 255, 255));
+        botonDormir.setBackground(bgd);
+        botonDormir.setOnFocusChangeListener((v, foco) -> {
+            bgd.setColor(foco ? acento : Color.argb(60, 255, 255, 255));
+            v.animate().scaleX(foco ? 1.1f : 1f).scaleY(foco ? 1.1f : 1f).setDuration(150).start();
+        });
+        botonDormir.setOnClickListener(v -> elegirTemporizador());
+        actualizarDormir();
+        LinearLayout.LayoutParams lpd = new LinearLayout.LayoutParams(-2, dp(52));
+        lpd.leftMargin = dp(24);
+        fila.addView(botonDormir, lpd);
+
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(52), dp(52));
-        lp.leftMargin = dp(24);
+        lp.leftMargin = dp(16);
         fila.addView(ajustes, lp);
         return fila;
+    }
+
+    // ---------------------------------------------------------------- temporizador para dormir
+
+    private TextView botonDormir;
+    private final Runnable tic = new Runnable() {
+        @Override public void run() { actualizarDormir(); reloj.postDelayed(this, 30_000); }
+    };
+
+    private void actualizarDormir() {
+        if (botonDormir == null) return;
+        long fin = BotonInicio.finApagado;
+        long resta = fin - System.currentTimeMillis();
+        if (fin > 0 && resta > 0) botonDormir.setText("😴 " + Math.max(1, (resta + 59_999) / 60_000) + " min");
+        else botonDormir.setText("😴");
+    }
+
+    private void elegirTemporizador() {
+        final String[] textos = {"Desactivar", "15 minutos", "30 minutos", "45 minutos", "1 hora", "1 hora y media", "2 horas"};
+        final int[] minutos = {0, 15, 30, 45, 60, 90, 120};
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("😴  Apagar la tele en…")
+                .setItems(textos, (d, i) -> ponerTemporizador(minutos[i]))
+                .show();
+    }
+
+    private void ponerTemporizador(int min) {
+        if (!BotonInicio.programar(min)) {
+            Toast.makeText(this, "Activa \"Telaraña: botón de inicio\" en Accesibilidad", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(this, min == 0 ? "Temporizador desactivado" : "😴 La tele se apagará en " + min + " min", Toast.LENGTH_SHORT).show();
+        actualizarDormir();
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i != null && i.hasExtra("dormirEn")) ponerTemporizador(i.getIntExtra("dormirEn", 0));
     }
 
     private TextView titulo(String texto) {
