@@ -1,0 +1,38 @@
+# Telaraña 🕷
+
+Launcher propio para Chromecast con Google TV (Android TV), con estilo Spider-Man.
+
+## Qué hace
+- Pantalla de inicio con fila de **Favoritas** y cuadrícula de **Aplicaciones**.
+- Fondo que va cambiando cada 30 s con fundido.
+- Telaraña decorativa, reloj y acceso a Ajustes.
+- Mantén pulsado OK sobre una app para añadirla o quitarla de Favoritas.
+- **Salvapantallas** propio con fundidos y zoom lento (efecto Ken Burns).
+- Servicio de accesibilidad que muestra Telaraña al pulsar el botón de inicio del mando.
+
+## Configuración
+Todo se ajusta en `/sdcard/Android/data/com.telarana.launcher/files/config.json`:
+
+```json
+{
+  "titulo": "XxMartinxX",
+  "acento": "#D91E2A",
+  "fondo": "fondo.jpg",
+  "fondoRotativo": true,
+  "segundosFondo": 30,
+  "oscurecer": 0.45,
+  "columnas": 6,
+  "favoritas": ["com.google.android.youtube.tv", "com.netflix.ninja"],
+  "ocultas": []
+}
+```
+
+Las imágenes del fondo rotativo y del salvapantallas van en la carpeta `salvapantallas/` junto a `config.json`.
+
+## Compilar e instalar
+```sh
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Luego en la tele: **Ajustes → Sistema → Accesibilidad → "Telaraña: botón de inicio"** y activar.
