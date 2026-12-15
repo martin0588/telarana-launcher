@@ -2,6 +2,10 @@
 
 Launcher propio para Chromecast con Google TV (Android TV), con estilo Spider-Man.
 
+**[Probar la simulación web](https://martin0588.github.io/telarana-launcher/)**
+
+![Pantalla principal](docs/pantalla.png)
+
 ## Características
 
 - Pantalla de inicio con fila de **Favoritas** y cuadrícula de **Aplicaciones**.
