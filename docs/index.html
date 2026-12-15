@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telaraña · Demo</title>
+<meta name="description" content="Simulación interactiva del launcher Telaraña para Android TV.">
+<style>
+:root{--acento:#d91e2a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0b1440;color:#fff;font-family:Roboto,system-ui,sans-serif;overflow-x:hidden}
+.fondo{position:fixed;inset:0;opacity:0;transition:opacity 1.5s}
+.fondo.ver{opacity:1}
+.f0{background:radial-gradient(circle at 75% 25%,#5a1230,transparent 55%),linear-gradient(#101d5c,#050816)}
+.f1{background:radial-gradient(circle at 25% 70%,#14407a,transparent 60%),linear-gradient(#2a0a24,#050816)}
+.f2{background:radial-gradient(circle at 80% 80%,#7a1420,transparent 55%),linear-gradient(#0a2348,#050816)}
+svg.red{position:fixed;top:0;left:0;height:55vh;width:55vh;stroke:var(--acento);stroke-opacity:.4;fill:none}
+.aviso{position:relative;padding:8px 16px;background:#000a;font-size:13px;text-align:center}
+a{color:#ff8a92}
+main{position:relative;max-width:1280px;margin:auto;padding:28px clamp(16px,4vw,48px) 40px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+h1{flex:1;margin:0;font-size:30px;font-weight:900;text-shadow:0 0 12px var(--acento)}
+.reloj{text-align:right}#hora{font-size:34px;font-weight:300}#fecha{font-size:14px;opacity:.8}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.redondo{min-width:52px;height:52px;padding:0 14px;border-radius:26px;background:#ffffff3c;font-size:20px;transition:.15s}
+.redondo:focus{background:var(--acento);transform:scale(1.1);outline:0}
+h2{margin:24px 0 14px;font-size:18px}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--w),1fr));gap:18px 20px}
+#favoritas{--w:200px}#apps{--w:150px}
+.app{position:relative;aspect-ratio:16/9;border-radius:14px;border:2px solid #ffffff32;background:linear-gradient(135deg,var(--c),#16245fcc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;transition:.17s;touch-action:manipulation;user-select:none}
+.app span{font-size:30px}
+.app:focus{border:4px solid var(--acento);transform:scale(1.1);z-index:1;outline:0;box-shadow:0 12px 24px #000a}
+.ayuda{margin-top:28px;font-size:12px;opacity:.65}
+dialog{min-width:280px;border:0;border-radius:18px;background:#1b2238;color:#fff;padding:18px}
+dialog::backdrop{background:#000a}
+dialog button{display:block;width:100%;padding:11px;border-radius:10px;background:none;text-align:left}
+dialog button:focus,dialog button:hover{background:var(--acento);outline:0}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);padding:12px 18px;border-radius:24px;background:#e8ecf5;color:#111;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.ver{opacity:1}
+</style>
+</head>
+<body>
+<div class="fondo f0 ver"></div><div class="fondo f1"></div><div class="fondo f2"></div>
+<svg class="red" viewBox="0 0 100 100" aria-hidden="true"><path id="hilos" stroke-width=".35"/></svg>
+<div class="aviso"><b>Simulación web</b> del launcher para Android TV, con apps de ejemplo. <a href="https://github.com/martin0588/telarana-launcher">Ver el proyecto</a></div>
+<main>
+  <header>
+    <h1>🕷  Telaraña</h1>
+    <div class="reloj"><div id="hora"></div><div id="fecha"></div></div>
+    <button class="redondo" id="dormir" aria-label="Temporizador para dormir">😴</button>
+    <button class="redondo" id="ajustes" aria-label="Ajustes">⚙</button>
+  </header>
+  <section id="bloqueFav"><h2>★  Favoritas</h2><div class="rejilla" id="favoritas"></div></section>
+  <h2>🕸  Aplicaciones</h2><div class="rejilla" id="apps"></div>
+  <p class="ayuda">Muévete con las flechas. Mantén pulsado Enter o el ratón sobre una app para añadirla o quitarla de Favoritas.</p>
+</main>
+<dialog id="dialogo"><h2 style="margin-top:0">😴  Apagar la tele en…</h2></dialog>
+<div id="toast" role="status"></div>
+<script>
+const $ = id => document.getElementById(id);
+const apps = [
+  ['Películas', '🎬', '#8e1b3a'], ['Series', '📺', '#31408f'], ['Música', '🎵', '#1c7a4a'], ['Videos', '▶️', '#a02222'],
+  ['Fotos', '🖼️', '#8a6a1a'], ['Juegos', '🎮', '#5b2d91'], ['Navegador', '🌐', '#1f6f9c'], ['Noticias', '📰', '#4b5568'],
+  ['Deportes', '⚽', '#2f7d32'], ['Clima', '⛅', '#2773b8'], ['Radio', '📻', '#9a4b17'], ['Archivos', '📁', '#6b5b1e'],
+].map(([nombre, icono, color]) => ({ nombre, icono, color }));
+let favoritas = ['Películas', 'Música', 'Videos'];
+
+// Telaraña: rayos e hilos curvados, igual que en la app
+const punto = (a, d) => `${(Math.cos(a) * d).toFixed(1)} ${(Math.sin(a) * d).toFixed(1)}`;
+let hilos = '';
+for (let i = 0; i <= 8; i++) hilos += `M0 0L${punto(Math.PI / 16 * i, 100)}`;
+for (let k = 1; k <= 7; k++) {
+  const d = 100 * k / 7.5;
+  hilos += `M${punto(0, d)}`;
+  for (let i = 1; i <= 8; i++) hilos += `Q${punto(Math.PI / 16 * (i - .5), d * .9)} ${punto(Math.PI / 16 * i, d)}`;
+}
+$('hilos').setAttribute('d', hilos);
+
+const tarjeta = a => `<button class="app" data-app="${a.nombre}" style="--c:${a.color}"><span aria-hidden="true">${a.icono}</span>${a.nombre}</button>`;
+function pintar(foco) {
+  const favs = favoritas.map(n => apps.find(a => a.nombre === n));
+  $('bloqueFav').hidden = !favs.length;
+  $('favoritas').innerHTML = favs.map(tarjeta).join('');
+  $('apps').innerHTML = apps.filter(a => !favoritas.includes(a.nombre)).sort((x, y) => x.nombre.localeCompare(y.nombre)).map(tarjeta).join('');
+  (document.querySelector(`[data-app="${foco}"]`) ?? document.querySelector('.app')).focus({ preventScroll: true });
+}
+
+let relojToast;
+function toast(texto) {
+  $('toast').textContent = texto;
+  $('toast').classList.add('ver');
+  clearTimeout(relojToast);
+  relojToast = setTimeout(() => $('toast').classList.remove('ver'), 2400);
+}
+
+// Pulsación corta abre; larga alterna favorita
+let pulsacion, larga = false;
+function empezar(boton) {
+  larga = false;
+  clearTimeout(pulsacion);
+  pulsacion = setTimeout(() => {
+    larga = true;
+    const n = boton.dataset.app, era = favoritas.includes(n);
+    favoritas = era ? favoritas.filter(f => f !== n) : [...favoritas, n];
+    toast(`${n} ${era ? 'quitada de' : 'añadida a'} Favoritas`);
+    pintar(n);
+  }, 550);
+}
+const abrir = n => toast(`Aquí se abriría ${n}`);
+document.addEventListener('pointerdown', e => { const b = e.target.closest('.app'); if (b) empezar(b); else larga = false; });
+for (const t of ['pointerup', 'pointercancel', 'scroll']) document.addEventListener(t, () => clearTimeout(pulsacion), true);
+document.addEventListener('contextmenu', e => e.target.closest('.app') && e.preventDefault());
+document.addEventListener('click', e => { const b = e.target.closest('.app'); if (b && !larga) abrir(b.dataset.app); });
+
+document.addEventListener('keydown', e => {
+  if ($('dialogo').open) {
+    const paso = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (paso) {
+      const b = [...$('dialogo').querySelectorAll('button')];
+      b[(b.indexOf(document.activeElement) + paso + b.length) % b.length].focus();
+      e.preventDefault();
+    }
+    return;
+  }
+  const actual = document.activeElement;
+  if (e.key === 'Enter' && actual.matches('.app')) {
+    e.preventDefault();
+    if (!e.repeat) empezar(actual);
+    return;
+  }
+  const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!dir) return;
+  e.preventDefault();
+  const centro = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const [x, y] = centro(actual);
+  let mejor, menor = Infinity;
+  for (const el of document.querySelectorAll('.app, .redondo')) {
+    const [a, b] = centro(el), dx = a - x, dy = b - y;
+    const avance = dx * dir[0] + dy * dir[1], desvio = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]);
+    if (el === actual || avance < 10 || (dir[0] && desvio > 40)) continue;
+    const coste = avance * 3 + desvio;
+    if (coste < menor) [mejor, menor] = [el, coste];
+  }
+  mejor?.focus({ preventScroll: true });
+  mejor?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+document.addEventListener('keyup', e => {
+  if (e.key !== 'Enter' || !document.activeElement.matches('.app') || $('dialogo').open) return;
+  clearTimeout(pulsacion);
+  if (!larga) abrir(document.activeElement.dataset.app);
+});
+
+// Temporizador para dormir
+let fin = 0;
+for (const [texto, min] of [['Desactivar', 0], ['15 minutos', 15], ['30 minutos', 30], ['45 minutos', 45], ['1 hora', 60], ['1 hora y media', 90], ['2 horas', 120]]) {
+  const b = document.createElement('button');
+  b.textContent = texto;
+  b.onclick = () => {
+    fin = min && Date.now() + min * 60000;
+    $('dialogo').close();
+    tic();
+    toast(min ? `😴 La tele se apagará en ${min} min` : 'Temporizador desactivado');
+  };
+  $('dialogo').append(b);
+}
+$('dormir').onclick = () => $('dialogo').showModal();
+$('ajustes').onclick = () => toast('Aquí se abrirían los ajustes de la tele');
+
+function tic() {
+  const ahora = new Date(), resta = fin - ahora;
+  $('hora').textContent = ahora.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+  $('fecha').textContent = ahora.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('dormir').textContent = resta > 0 ? `😴 ${Math.ceil(resta / 60000)} min` : '😴';
+}
+setInterval(tic, 1000);
+tic();
+
+// Fondo rotativo (más rápido que en la app para que se aprecie)
+const fondos = [...document.querySelectorAll('.fondo')];
+let actual = 0;
+setInterval(() => {
+  fondos[actual].classList.remove('ver');
+  fondos[actual = (actual + 1) % fondos.length].classList.add('ver');
+}, 8000);
+pintar();
+</script>
+</body>
+</html>
